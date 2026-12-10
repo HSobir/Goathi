@@ -194,7 +194,28 @@
     fi.length = 0;
     fi.add(new Option('Select island…', ''));
     (S.islands.length ? S.islands : all).forEach(i => fi.add(new Option(i, i)));
+    if (S.user && S.user.role === 'Editor') fi.add(new Option('＋ Add new island…', '__new__'));
   }
+
+  let lastIsland = '';
+  $('fIsland').addEventListener('focus', () => { lastIsland = $('fIsland').value; });
+  $('fIsland').addEventListener('change', async () => {
+    const sel = $('fIsland');
+    if (sel.value !== '__new__') { lastIsland = sel.value; return; }
+    sel.value = lastIsland;
+    const name = (prompt('New island name (same style as the others, e.g. "Hdh. Kulhudhuffushi"):') || '').trim();
+    if (!name) return;
+    busy(true);
+    try {
+      const d = await api('addIsland', { name: name });
+      S.islands = d.islands;
+      fillIslands();
+      sel.value = d.island;
+      lastIsland = d.island;
+      toast(d.existed ? 'Already in the list — selected' : 'Island added');
+    } catch (e) { if (e.code !== 'auth') $('formMsg').textContent = e.message; }
+    finally { busy(false); }
+  });
 
   function renderResults() {
     const q = norm($('q').value);
