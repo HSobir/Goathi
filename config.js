@@ -1,0 +1,9 @@
+// Fill these in after setup (see README). Neither value is secret:
+// the Apps Script checks every request before returning any data.
+window.APP_CONFIG = {
+  CLIENT_ID: 'PASTE_YOUR_CLIENT_ID.apps.googleusercontent.com',
+  API_URL: 'https://script.google.com/macros/s/PASTE_DEPLOYMENT_ID/exec',
+  // Where the add-house map opens when no location is known (Ha. Dhidhoo)
+  DEFAULT_CENTER: [6.887, 73.114],
+  DEFAULT_ZOOM: 15
+};

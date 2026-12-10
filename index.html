@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Island Address Log</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<header class="bar">
+  <button class="icon" id="backBtn" hidden aria-label="Back">&#8592;</button>
+  <h1 id="title">Island Address Log</h1>
+  <div class="bar-right">
+    <button class="icon" id="themeBtn" aria-label="Theme" title="Theme">◐</button>
+    <button class="icon" id="menuBtn" hidden aria-label="Menu">⋮</button>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <div class="menu-user" id="menuUser"></div>
+    <button id="deletedBtn" hidden>Deleted houses</button>
+    <button id="refreshBtn">Refresh list</button>
+    <button id="signOutBtn">Sign out</button>
+  </div>
+</header>
+
+<main>
+  <!-- Sign in -->
+  <section class="view" id="v-signin">
+    <div class="center-card">
+      <div class="logo">⌖</div>
+      <h2>Island Address Log</h2>
+      <p class="muted">Sign in with your registered Google account.</p>
+      <div id="gsiBtn"></div>
+      <p class="msg" id="signinMsg"></p>
+    </div>
+  </section>
+
+  <!-- No access -->
+  <section class="view" id="v-noaccess" hidden>
+    <div class="center-card">
+      <div class="logo">⊘</div>
+      <h2>No access</h2>
+      <p class="muted">This account isn't registered:</p>
+      <p class="email" id="noaccessEmail"></p>
+      <p class="muted">Send this email address to the app owner to be added.</p>
+      <button class="btn" id="otherAccountBtn">Use another account</button>
+    </div>
+  </section>
+
+  <!-- Search -->
+  <section class="view" id="v-search" hidden>
+    <div class="search-row">
+      <input id="q" type="search" placeholder="Search house name…" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="filter-row">
+      <select id="islandFilter"><option value="">All islands</option></select>
+      <span class="muted small" id="count"></span>
+    </div>
+    <ul class="results" id="results"></ul>
+    <button class="fab" id="addBtn" hidden aria-label="Add house">＋</button>
+  </section>
+
+  <!-- Detail -->
+  <section class="view" id="v-detail" hidden>
+    <div class="map" id="detailMap"></div>
+    <div class="sheet">
+      <h2 id="dHouse"></h2>
+      <p class="island" id="dIsland"></p>
+      <p id="dLandmark" class="landmark"></p>
+      <p class="muted small" id="dMeta"></p>
+      <a class="btn primary wide" id="dirBtn" target="_blank" rel="noopener">Directions</a>
+      <div class="row" id="editRow" hidden>
+        <button class="btn" id="editBtn">Edit</button>
+        <button class="btn danger" id="deleteBtn">Delete</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Add / edit -->
+  <section class="view" id="v-form" hidden>
+    <form id="houseForm" novalidate>
+      <label>House name<input id="fHouse" maxlength="100" required></label>
+      <label>Island<select id="fIsland" required></select></label>
+      <label>Ward / area <span class="muted">(optional)</span><input id="fWard" maxlength="100"></label>
+      <label>Landmark / note <span class="muted">(optional)</span>
+        <input id="fLandmark" maxlength="300" placeholder="e.g. blue gate, next to the mosque"></label>
+
+      <div class="loc-head">
+        <span>Location</span>
+        <span class="muted small" id="locInfo">Tap the map to place the pin</span>
+      </div>
+      <div class="map small-map" id="formMap"></div>
+      <div class="row">
+        <button type="button" class="btn" id="gpsBtn">◎ Use my location</button>
+      </div>
+      <div class="row paste">
+        <input id="pasteInput" placeholder="Paste Google Maps link or 6.88, 73.11">
+        <button type="button" class="btn" id="pasteBtn">Set</button>
+      </div>
+      <p class="msg" id="formMsg"></p>
+      <button type="submit" class="btn primary wide" id="saveBtn">Save</button>
+    </form>
+  </section>
+
+  <!-- Deleted -->
+  <section class="view" id="v-deleted" hidden>
+    <ul class="results" id="deletedList"></ul>
+  </section>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<div class="loading" id="loading" hidden><div class="spinner"></div></div>
+
+<script src="app.js"></script>
+</body>
+</html>
