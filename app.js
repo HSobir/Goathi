@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   const S = {
-    token: null, tokenExp: 0, tokenEmail: '',
+    session: null,
     user: null, houses: [], islands: [],
     current: null, editingId: null, view: 'signin', formLoc: null
   };
@@ -12,7 +12,8 @@
   /* ---------------- helpers ---------------- */
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (_) {} }
   };
 
   function el(tag, cls, text) {
@@ -96,40 +97,64 @@
   $('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; });
   document.addEventListener('click', (e) => { if (!$('menu').contains(e.target)) $('menu').hidden = true; });
 
-  /* ---------------- Google sign-in ---------------- */
+  /* ---------------- sign-in (once per phone) ---------------- */
+  const SKEY = 'ial_session', EKEY = 'ial_email';
+  S.session = store.get(SKEY);
+  let autoPrompt = !S.session;   // offer Google's pop-up only on a first visit
+
   function initGsi() {
     if (!window.google || !google.accounts || !google.accounts.id) { setTimeout(initGsi, 150); return; }
-    google.accounts.id.initialize({
-      client_id: CFG.CLIENT_ID,
-      callback: onCredential,
-      auto_select: true,
-      cancel_on_tap_outside: false
-    });
+    google.accounts.id.initialize({ client_id: CFG.CLIENT_ID, callback: onCredential, auto_select: false });
     google.accounts.id.renderButton($('gsiBtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
-    google.accounts.id.prompt();
+    if (autoPrompt && !S.session) { try { google.accounts.id.prompt(); } catch (_) {} }
   }
 
   async function onCredential(resp) {
     const t = resp && resp.credential;
     if (!t) return;
-    const p = decodeJwt(t);
-    S.token = t; S.tokenExp = Number(p.exp || 0); S.tokenEmail = p.email || '';
+    const email = decodeJwt(t).email || '';
+    store.set(EKEY, email);
     $('signinMsg').textContent = '';
+    busy(true);
+    try {
+      const d = await post({ action: 'login', idToken: t });
+      S.session = d.session;
+      store.set(SKEY, d.session);
+    } catch (e) {
+      busy(false);
+      if (e.code === 'forbidden') showNoAccess();
+      else $('signinMsg').textContent = e.message;
+      return;
+    }
+    busy(false);
     await loadAll(true);
   }
 
+  function clearSession() {
+    S.session = null; S.user = null; S.houses = [];
+    store.del(SKEY);
+  }
+
+  function showNoAccess() {
+    clearSession();
+    $('noaccessEmail').textContent = store.get(EKEY) || '';
+    show('noaccess');
+  }
+
   function sessionExpired(msg) {
-    S.token = null; S.user = null;
+    clearSession();
     show('signin');
-    $('signinMsg').textContent = msg || 'Session expired. Sign in again.';
-    try { google.accounts.id.prompt(); } catch (_) {}
+    $('signinMsg').textContent = msg || 'Please sign in again.';
   }
 
   function signOut() {
+    autoPrompt = false;
+    const key = S.session;
+    clearSession();
     try { google.accounts.id.disableAutoSelect(); } catch (_) {}
-    S.token = null; S.user = null; S.houses = [];
     $('signinMsg').textContent = 'Signed out.';
     show('signin');
+    if (key) post({ action: 'logout', session: key }).catch(() => {});
   }
   $('signOutBtn').addEventListener('click', signOut);
   $('otherAccountBtn').addEventListener('click', signOut);
@@ -137,13 +162,9 @@
   /* ---------------- API ---------------- */
   class ApiError extends Error { constructor(code, msg, data) { super(msg); this.code = code; this.data = data; } }
 
-  async function api(action, extra) {
-    if (!S.token || S.tokenExp * 1000 < Date.now() + 20000) {
-      sessionExpired();
-      throw new ApiError('auth', 'Session expired');
-    }
+  async function post(payload) {
     const fd = new FormData();
-    fd.append('payload', JSON.stringify(Object.assign({ action: action, idToken: S.token }, extra || {})));
+    fd.append('payload', JSON.stringify(payload));
     let data;
     try {
       const res = await fetch(CFG.API_URL, { method: 'POST', body: fd });
@@ -151,11 +172,18 @@
     } catch (e) {
       throw new ApiError('network', 'Could not reach the server. Check your connection.');
     }
-    if (!data.ok) {
-      if (data.error === 'auth') { sessionExpired(data.message); }
-      throw new ApiError(data.error, data.message || data.error, data);
-    }
+    if (!data.ok) throw new ApiError(data.error, data.message || data.error, data);
     return data;
+  }
+
+  async function api(action, extra) {
+    if (!S.session) { sessionExpired('Please sign in.'); throw new ApiError('auth', 'Sign in required'); }
+    try {
+      return await post(Object.assign({ action: action, session: S.session }, extra || {}));
+    } catch (e) {
+      if (e.code === 'auth') sessionExpired(e.message);
+      throw e;
+    }
   }
 
   async function loadAll(first) {
@@ -171,9 +199,7 @@
       if (first || S.view === 'search') { show('search'); renderResults(); }
     } catch (e) {
       if (e.code === 'forbidden') {
-        S.user = null;
-        $('noaccessEmail').textContent = S.tokenEmail;
-        show('noaccess');
+        showNoAccess();
       } else if (e.code !== 'auth') {
         toast(e.message);
         if (first) { show('signin'); $('signinMsg').textContent = e.message; }
@@ -462,6 +488,7 @@
     $('signinMsg').textContent = 'Setup needed: fill in config.js (see README).';
   }
   initGsi();
+  if (S.session) loadAll(true);   // signed in before on this phone: go straight to the list
 
   // exposed for tests only
   window.__ial = { parseLocation, norm };
