@@ -229,7 +229,7 @@
     const sel = $('fIsland');
     if (sel.value !== '__new__') {
       lastIsland = sel.value;
-      if (sel.value && !S.formLoc && formMap) islandPosition(sel.value).then(p => { if (p && !S.formLoc) formMap.setView(p, 16); });
+      if (sel.value && !S.formLoc && formMap) islandPosition(sel.value).then(p => { if (p && !S.formLoc) formMap.setView(p, CFG.ISLAND_ZOOM || 15); });
       return;
     }
     sel.value = lastIsland;
@@ -326,7 +326,7 @@
     }
     const pos = await islandPosition(name);
     if ($('islandFilter').value !== name) return;                // user picked another meanwhile
-    if (pos) homeMap.setView(pos, 16);
+    if (pos) homeMap.setView(pos, CFG.ISLAND_ZOOM || 15);
     else $('homeMsg').textContent = 'Map position for ' + name + ' is not known yet. Add Lat and Lng for it in the Islands tab.';
   }
 
@@ -414,7 +414,7 @@
       if (h) { formMap.setView([h.lat, h.lng], 18); setFormLoc(h.lat, h.lng, 'Saved location'); }
       else {
         formMap.setView(CFG.DEFAULT_CENTER || [4.2, 73.5], CFG.DEFAULT_ZOOM || 15);
-        if ($('fIsland').value) islandPosition($('fIsland').value).then(p => { if (p && !S.formLoc) formMap.setView(p, 16); });
+        if ($('fIsland').value) islandPosition($('fIsland').value).then(p => { if (p && !S.formLoc) formMap.setView(p, CFG.ISLAND_ZOOM || 15); });
       }
     }, 30);
   }
