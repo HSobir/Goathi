@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f2a3a"/>
+      <stop offset="1" stop-color="#0d6e68"/>
+    </linearGradient>
+    <radialGradient id="lagoon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.55" stop-color="#3fd0bd" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#3fd0bd" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- background (full-bleed so it works as a maskable icon) -->
+  <rect width="512" height="512" fill="url(#sea)"/>
+
+  <!-- lagoon glow + island -->
+  <ellipse cx="256" cy="398" rx="190" ry="62" fill="url(#lagoon)"/>
+  <ellipse cx="256" cy="398" rx="128" ry="34" fill="#f2dfae"/>
+  <ellipse cx="256" cy="392" rx="96" ry="22" fill="#5fb874"/>
+
+  <!-- pin shadow on the sand -->
+  <ellipse cx="256" cy="396" rx="34" ry="9" fill="#000" opacity="0.25"/>
+
+  <!-- map pin -->
+  <path filter="url(#shadow)" fill="#ffffff"
+        d="M256 392 C 230 344 160 284 160 214 A 96 96 0 0 1 352 214 C 352 284 282 344 256 392 Z"/>
+
+  <!-- house inside the pin -->
+  <path fill="#0d6e68" d="M256 156 L 312 204 L 298 204 L 298 254 L 214 254 L 214 204 L 200 204 Z"/>
+  <rect x="244" y="220" width="24" height="34" rx="3" fill="#ffffff"/>
+</svg>
