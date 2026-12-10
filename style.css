@@ -81,6 +81,8 @@ input:focus, select:focus { border-color: var(--accent); }
 
 .map { height: 46vh; min-height: 260px; border-radius: 14px; border: 1px solid var(--line); }
 .small-map { height: 300px; }
+.home-map { height: calc(100vh - 210px); min-height: 320px; }
+#homeMsg { min-height: 1.2em; margin: 6px 2px 80px; }
 .sheet { padding: 14px 4px; }
 .sheet h2 { margin: 0; font-size: 24px; }
 .island { margin: 2px 0 8px; color: var(--accent); font-weight: 600; }
