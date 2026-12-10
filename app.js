@@ -5,7 +5,7 @@
 
   const S = {
     session: null,
-    user: null, houses: [], islands: [],
+    user: null, houses: [], islands: [], islandPos: {},
     current: null, editingId: null, view: 'signin', formLoc: null
   };
 
@@ -190,13 +190,13 @@
     busy(true);
     try {
       const d = await api('list');
-      S.user = d.user; S.houses = d.houses || []; S.islands = d.islands || [];
+      S.user = d.user; S.houses = d.houses || []; S.islands = d.islands || []; S.islandPos = d.islandPos || {};
       $('menuUser').textContent = S.user.email + ' · ' + S.user.role;
       const isEditor = S.user.role === 'Editor';
       $('addBtn').hidden = !isEditor;
       $('deletedBtn').hidden = !isEditor;
       fillIslands();
-      if (first || S.view === 'search') { show('search'); renderResults(); }
+      if (first || S.view === 'search') { show('search'); renderResults(); goToIsland($('islandFilter').value); }
     } catch (e) {
       if (e.code === 'forbidden') {
         showNoAccess();
@@ -227,7 +227,11 @@
   $('fIsland').addEventListener('focus', () => { lastIsland = $('fIsland').value; });
   $('fIsland').addEventListener('change', async () => {
     const sel = $('fIsland');
-    if (sel.value !== '__new__') { lastIsland = sel.value; return; }
+    if (sel.value !== '__new__') {
+      lastIsland = sel.value;
+      if (sel.value && !S.formLoc && formMap) islandPosition(sel.value).then(p => { if (p && !S.formLoc) formMap.setView(p, 16); });
+      return;
+    }
     sel.value = lastIsland;
     const name = (prompt('New island name (same style as the others, e.g. "Hdh. Kulhudhuffushi"):') || '').trim();
     if (!name) return;
@@ -235,6 +239,7 @@
     try {
       const d = await api('addIsland', { name: name });
       S.islands = d.islands;
+      S.islandPos = d.islandPos || S.islandPos;
       fillIslands();
       sel.value = d.island;
       lastIsland = d.island;
@@ -256,7 +261,12 @@
     });
     const ul = $('results');
     ul.textContent = '';
-    $('count').textContent = list.length + ' of ' + S.houses.length;
+    const searching = !!q;
+    ul.hidden = !searching;
+    $('homeMap').hidden = searching;
+    $('homeMsg').hidden = searching;
+    $('count').textContent = searching ? list.length + (list.length === 1 ? ' match' : ' matches') : '';
+    if (!searching) { if (homeMap) setTimeout(() => homeMap.invalidateSize(), 30); return; }
     if (!list.length) {
       ul.appendChild(el('li', 'empty', S.houses.length ? 'No house matches.' : 'No houses yet.'));
       return;
@@ -273,7 +283,52 @@
     });
   }
   $('q').addEventListener('input', renderResults);
-  $('islandFilter').addEventListener('change', renderResults);
+  $('islandFilter').addEventListener('change', () => { renderResults(); goToIsland($('islandFilter').value); });
+
+  /* ---------------- home map: shows the chosen island, never saved houses ---------------- */
+  let homeMap;
+  const GEO_KEY = 'ial_geo';
+
+  function cachedGeo() { try { return JSON.parse(store.get(GEO_KEY) || '{}'); } catch (_) { return {}; } }
+
+  // Position for an island: Islands tab → middle of its saved houses → OpenStreetMap search
+  async function islandPosition(name) {
+    if (S.islandPos[name]) return S.islandPos[name];
+    const own = S.houses.filter(h => h.island === name);
+    if (own.length) {
+      return [own.reduce((a, h) => a + h.lat, 0) / own.length, own.reduce((a, h) => a + h.lng, 0) / own.length];
+    }
+    const cache = cachedGeo();
+    if (cache[name]) return cache[name];
+    const bare = name.replace(/^[^.]{1,4}\.\s*/, '');            // "Ha. Dhidhoo" -> "Dhidhoo"
+    try {
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mv&q=' +
+        encodeURIComponent(bare + ', Maldives');
+      const r = await (await fetch(url, { headers: { 'Accept-Language': 'en' } })).json();
+      if (r && r[0]) {
+        const pos = [parseFloat(r[0].lat), parseFloat(r[0].lon)];
+        cache[name] = pos; store.set(GEO_KEY, JSON.stringify(cache));
+        return pos;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function goToIsland(name) {
+    if (!homeMap) homeMap = makeMap('homeMap');
+    setTimeout(() => homeMap.invalidateSize(), 30);
+    $('homeMsg').textContent = '';
+    if (!name) {
+      const pts = Object.keys(S.islandPos).map(k => S.islandPos[k]);
+      if (pts.length > 1) homeMap.fitBounds(pts, { padding: [30, 30], maxZoom: 13 });
+      else homeMap.setView(CFG.DEFAULT_CENTER || [4.2, 73.5], pts.length ? 14 : 10);
+      return;
+    }
+    const pos = await islandPosition(name);
+    if ($('islandFilter').value !== name) return;                // user picked another meanwhile
+    if (pos) homeMap.setView(pos, 16);
+    else $('homeMsg').textContent = 'Map position for ' + name + ' is not known yet. Add Lat and Lng for it in the Islands tab.';
+  }
 
   /* ---------------- maps ---------------- */
   function makeMap(id) {
@@ -357,7 +412,10 @@
     setTimeout(() => {
       formMap.invalidateSize();
       if (h) { formMap.setView([h.lat, h.lng], 18); setFormLoc(h.lat, h.lng, 'Saved location'); }
-      else formMap.setView(CFG.DEFAULT_CENTER || [4.2, 73.5], CFG.DEFAULT_ZOOM || 15);
+      else {
+        formMap.setView(CFG.DEFAULT_CENTER || [4.2, 73.5], CFG.DEFAULT_ZOOM || 15);
+        if ($('fIsland').value) islandPosition($('fIsland').value).then(p => { if (p && !S.formLoc) formMap.setView(p, 16); });
+      }
     }, 30);
   }
   $('addBtn').addEventListener('click', () => openForm(null));
@@ -491,5 +549,5 @@
   if (S.session) loadAll(true);   // signed in before on this phone: go straight to the list
 
   // exposed for tests only
-  window.__ial = { parseLocation, norm };
+  window.__ial = { parseLocation, norm, homeView: () => homeMap && [homeMap.getCenter(), homeMap.getZoom()] };
 })();
